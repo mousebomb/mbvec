@@ -1,5 +1,7 @@
 # mbvec
 
+<img src="./icon.svg" align="right" width="96" alt="mbvec 图标">
+
 项目内本地语义检索 CLI：在本机 Ollama 嵌入模型和 `sqlite-vec` 之上，为任意 Markdown / 代码仓库建立**项目本地**的向量索引，然后用自然语言检索。
 
 - **本地优先**：向量和索引只保存在项目根的 `.vec/` 目录，不上传代码，不做全局索引。
@@ -83,6 +85,68 @@ mbvec status                       # 查看项目根、索引大小、文件数�
 ```
 
 以后修改了文档或代码，重新执行 `mbvec index` 即可，未变化的文件会被跳过。
+
+## 设计图示与工作原理概览
+
+完整图文档见 [docs/README.md](docs/README.md)：5 张独立 SVG 图（浏览器直接打开即可，可缩放、无外部依赖）覆盖模块分工、索引流程、查询流程、初始化/状态检查与多单元时序。下面给出概览与配图。
+
+**一条主链：**
+
+```text
+项目文件（.gitignore 过滤）
+        │  discovery.ts：扫描 / 安全校验
+        ▼
+    chunker.ts：确定性分块 → 每块 content_hash
+        │
+        ├─ 已有相同 content_hash 的向量？── 是 ─→ 直接复用
+        │
+        └─ 否 ─→ 本地 Ollama /api/embed ─→ 新向量
+        ▼
+    indexer.ts：按文件事务写入 SQLite（files / chunks / chunk_vectors）
+        │
+        ▼
+    search.ts：查询嵌入 → 余弦 KNN → 回表 chunks → 片段 / JSON
+```
+
+**先记住 5 个约束：**
+
+1. **本地项目索引**：配置在 `.vec/config.json`，索引在 `.vec/index.db`；不做全局索引，不引入外部服务（Ollama 也可以在本机）。
+2. **增量索引**：`mtime + size` 未变直接跳过；变化的文件重新分块，但只嵌入 `content_hash` 缺失的新块。
+3. **逐文件事务**：嵌入全部成功后才写该文件的 `files/chunks/向量`；失败不更新旧状态；致命错误立即中止并保留已完成文件。
+4. **安全发现**：`.gitignore` 读取失败 fail-closed；显式路径做 `realpath` / 符号链接校验；扫描错误（`EACCES`、`EIO` 等）会保护对应范围不清理，并让本轮失败。
+5. **全局指纹只认完整全量**：只有全项目范围且本轮完整成功才更新 `config_fingerprint`；首次失败或空库可以安全修正模型/维度后重试。
+
+### 图 1：设计架构图
+
+[打开原图 SVG](docs/01-architecture.svg) · 有哪些模块、源码文件怎么分工、数据存哪里、依赖谁？
+
+![mbvec 设计架构图](docs/01-architecture.svg)
+
+### 图 2：index 增量索引流程图
+
+[打开原图 SVG](docs/02-index-flow.svg) · 一次 `mbvec index` 如何扫描、判断变更、分块、复用/嵌入、入库、清理、确认指纹？
+
+![index 增量索引流程图](docs/02-index-flow.svg)
+
+### 图 3：search 查询流程图
+
+[打开原图 SVG](docs/03-search-flow.svg) · 查询如何变成向量、如何做余弦 KNN、如何回表并生成片段与错误分支？
+
+![search 查询流程图](docs/03-search-flow.svg)
+
+### 图 4：init / status 流程图（附 install-skill）
+
+[打开原图 SVG](docs/04-init-status-flow.svg) · `init` 初始化了什么？`status` 检查了什么？`install-skill` 怎么工作？
+
+![init / status / install-skill 流程图](docs/04-init-status-flow.svg)
+
+### 图 5：index 多单元泳道时序图
+
+[打开原图 SVG](docs/05-index-swimlane.svg) · CLI 进程、文件系统、SQLite、Ollama 在 index 中谁先谁后、请求/返回什么？
+
+![index 多单元泳道时序图](docs/05-index-swimlane.svg)
+
+**推荐阅读顺序：** 图 1 → 图 2 → 图 5 → 图 3 → 图 4。源码与图示对应表、关键概念小抄和最容易误解的 4 个点见 [docs/README.md](docs/README.md)。
 
 ## 命令说明
 
@@ -324,6 +388,7 @@ npm test              # node --test test/*.test.ts
 - **检索**（`test/search.test.ts`）：受控向量的余弦 KNN 排序与中文查询命中；返回字段与片段截断；未建索引、空索引、模型/维度不一致、查询向量维度异常等错误；多空行 + 链式重叠块经检索返回准确 `startLine`/`endLine`/`snippet`。
 - **Ollama 客户端**（`test/embedder.test.ts`）：分批、失败重试一次、stderr 回调、未启动 vs 404 vs 超时 vs 响应异常的分类与提示（假 fetch，不访问网络）。
 - **文件发现、配置与 CLI**（`test/discovery.test.ts`、`test/config.test.ts`、`test/cli.test.ts`）：忽略规则层叠、显式路径范围、配置校验与指纹；`.gitignore` 不可读（根与嵌套）fail-closed；不可读目录扫描错误与 `protectedRules`；显式路径经符号链接指向根外/根内别名的拒绝；`init` 幂等与 `.gitignore` 换行处理；子目录向上复用工作区；`status --json`；`search` 的未初始化/未建索引提示；`index` 在 Ollama 不可达时的重试与退出码；CLI 对 `.gitignore` 不可读、目录不可读、符号链接越界路径的非 0 退出与中文错误输出。
+- **技能安装**（`test/skill.test.ts`）：`auto` 只选择本机已存在的 agent 技能目录；显式 `--agent` 目录不存在也会创建；`--agent all` 与不支持的 agent 报错；只给 `--dir` 时仅安装到自定义目录；无可用目标时的中文错误；重复安装 `unchanged`、内容变化 `updated`；CLI `install-skill --dir --json` 输出与非法 `--agent` 用法错误。
 
 真实 Ollama 冒烟（手动执行，不属于 `npm test`）：
 
@@ -361,7 +426,12 @@ mbvec/
 │       └── SKILL.md    # 随包分发的 agent 技能说明
 ├── scripts/
 │   └── setup.ts        # 一键安装：npm link + install-skill
+├── docs/               # 设计图文档：5 张 SVG + 图文档说明 README.md
+│   ├── README.md
+│   └── 01-architecture.svg … 05-index-swimlane.svg
 ├── test/               # node:test 单元/集成测试（假 embedder / 假 fetch）
+├── icon.svg            # 项目图标（矢量源文件）
+├── icon.png            # 项目图标（512×512，Paseo workspace 图标）
 ├── package.json
 ├── tsconfig.json
 └── README.md
