@@ -1,0 +1,8 @@
+# 依赖
+node_modules/
+
+# 项目内向量索引（派生数据，可随时重建）
+.vec/
+
+# macOS
+.DS_Store

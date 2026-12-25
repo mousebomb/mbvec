@@ -1,0 +1,25 @@
+{
+  "name": "mbvec",
+  "version": "0.1.0",
+  "description": "项目内本地语义检索 CLI（Ollama 嵌入 + sqlite-vec）",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mbvec": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ignore": "^7.0.5",
+    "sqlite-vec": "^0.1.7-alpha.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
