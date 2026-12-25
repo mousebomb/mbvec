@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="mbvec 图标：放大镜中的语义向量星图">
+  <defs>
+    <!-- 深色底：项目本地、可信、工具感 -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#115e59"/>
+    </linearGradient>
+    <!-- 镜片内微光 -->
+    <radialGradient id="lens" cx="0.38" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#5eead4" stop-opacity="0.30"/>
+      <stop offset="0.55" stop-color="#2563eb" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#0f172a" stop-opacity="0.25"/>
+    </radialGradient>
+    <!-- 嵌入空间点阵 -->
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="2" fill="#99f6e4" opacity="0.28"/>
+    </pattern>
+    <clipPath id="lensClip">
+      <circle cx="220" cy="212" r="92"/>
+    </clipPath>
+  </defs>
+
+  <!-- 圆角方形底板 -->
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="110" fill="none" stroke="#99f6e4" stroke-opacity="0.18" stroke-width="2"/>
+
+  <!-- 放大镜手柄 -->
+  <path d="M 304 296 L 410 402" stroke="#e2f5f2" stroke-width="48" stroke-linecap="round"/>
+
+  <!-- 镜片：底色 + 点阵（象征向量空间） -->
+  <circle cx="220" cy="212" r="92" fill="url(#lens)"/>
+  <g clip-path="url(#lensClip)">
+    <rect x="128" y="120" width="184" height="184" fill="url(#dots)"/>
+  </g>
+
+  <!-- 镜框 -->
+  <circle cx="220" cy="212" r="112" fill="none" stroke="#f8fafc" stroke-width="38"/>
+
+  <!-- 语义向量：相近的块聚成星图 -->
+  <g fill="none" stroke="#ccfbf1" stroke-width="9" stroke-linecap="round" opacity="0.85">
+    <path d="M 184 164 L 272 190"/>
+    <path d="M 184 164 L 206 264"/>
+    <path d="M 272 190 L 266 258"/>
+    <path d="M 206 264 L 266 258"/>
+    <path d="M 272 190 L 266 258"/>
+  </g>
+  <circle cx="184" cy="164" r="21" fill="#5eead4"/>
+  <circle cx="272" cy="190" r="17" fill="#60a5fa"/>
+  <circle cx="206" cy="264" r="17" fill="#a78bfa"/>
+  <circle cx="266" cy="258" r="17" fill="#fbbf24"/>
+  <circle cx="184" cy="164" r="8" fill="#f8fafc"/>
+</svg>
