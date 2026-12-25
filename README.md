@@ -32,11 +32,7 @@ npm install
 - 运行时：`sqlite-vec`、`ignore`
 - 开发：`typescript`、`@types/node`
 
-如果 npm 安装遇到网络问题，可临时设置代理，例如：
-
-```bash
-https_proxy=http://127.0.0.1:7897 http_proxy=http://127.0.0.1:7897 npm install
-```
+如果 npm 安装遇到网络问题，请按本机代理软件配置设置 `https_proxy` / `http_proxy` 后重试。
 
 安装后可以直接运行入口（无需构建）：
 
@@ -455,4 +451,6 @@ mbvec/
 
 ## License
 
-MIT
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/the-shop/mitnc/blob/v1.1/LICENSE)
+
+本项目采用 [MITNC-1.1（MIT + No Capture License）](LICENSE)：属于 source-available 许可（非 OSI 开源），允许包括商用在内的使用、修改与分发，仅对符合排除条款的 AI 实验室及其关联方不予授权。完整条款以 [LICENSE](LICENSE) 为准。

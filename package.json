@@ -2,7 +2,7 @@
   "name": "mbvec",
   "version": "0.1.0",
   "description": "项目内本地语义检索 CLI（Ollama 嵌入 + sqlite-vec）",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "bin": {
     "mbvec": "./src/cli.ts"
