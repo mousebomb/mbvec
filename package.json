@@ -8,6 +8,7 @@
     "mbvec": "./src/cli.ts"
   },
   "scripts": {
+    "setup": "node scripts/setup.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -21,5 +22,11 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "files": [
+    "src",
+    "scripts",
+    "skills",
+    "README.md"
+  ]
 }

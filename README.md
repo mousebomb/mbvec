@@ -42,7 +42,31 @@ https_proxy=http://127.0.0.1:7897 http_proxy=http://127.0.0.1:7897 npm install
 node /path/to/mbvec/src/cli.ts --help
 ```
 
-想在任意项目里直接使用 `mbvec` 命令，可以执行 `npm link`（会在本机注册 `mbvec` bin，指向 `src/cli.ts`），也可以自行给 `node /path/to/mbvec/src/cli.ts` 加 shell 别名。下文的示例统一写成 `mbvec`。
+### 一键安装（全局命令 + agent 技能）
+
+在 mbvec 仓库目录执行：
+
+```bash
+npm run setup
+```
+
+它等价于两步：
+
+1. `npm link`：把 `mbvec` 命令注册到全局（指向本仓库 `src/cli.ts`）。
+2. `mbvec install-skill`：把仓库自带技能 `skills/mbvec/SKILL.md` 安装到本机已存在的 agent 全局技能目录（自动检测 `~/.config/opencode/skills`、`~/.claude/skills`、`~/.codex/skills`、`~/.agents/skills`），让 OpenCode / Claude Code / Codex 等 agent 能自动识别并调用 `mbvec`。
+
+常用变体：
+
+```bash
+npm run setup -- --agent opencode                 # 只装到 OpenCode
+npm run setup -- --agent opencode --agent claude  # 装到指定多个 agent（目录不存在会自动创建）
+npm run setup -- --dir /path/to/skills            # 装到自定义技能根目录（技能放到 <目录>/mbvec/）
+npm run setup -- --skip-link --agent opencode     # 只装技能，不执行 npm link
+```
+
+也可以分步执行：先 `npm link`，再在任意目录运行 `mbvec install-skill [--agent opencode|claude|codex|agents|all|auto] [--dir 目录] [--json]`。重复安装是幂等的：技能内容一致时不改写，内置技能更新后会覆盖为最新版并显示“已更新”。
+
+只想临时跑而不用全局命令时，直接 `node /path/to/mbvec/src/cli.ts ...` 即可；下文的示例统一写成 `mbvec`。
 
 ## 快速开始
 
@@ -139,6 +163,16 @@ mbvec status                       # 查看项目根、索引大小、文件数�
 ### `mbvec status [--json]`
 
 显示：项目根、`.vec` 路径、索引库路径与大小（`index.db` + WAL）、文件数、块数、当前配置的模型与维度、索引记录的模型与维度、配置一致性、分块配置指纹是否一致，以及完整配置项。尚未建索引时也能查看（显示 0 和提示）。`--json` 输出同名结构化对象。
+
+### `mbvec install-skill [选项]`
+
+把仓库内置技能 `skills/mbvec/SKILL.md` 复制到 agent 全局技能目录，便于 agent 在“记得意思但找不到关键词”时自动使用 mbvec。
+
+- 默认（不带 `--agent`/`--dir`）：`auto`，只安装到本机已存在的 agent 技能目录（`opencode` → `~/.config/opencode/skills`，`claude` → `~/.claude/skills`，`codex` → `~/.codex/skills`，`agents` → `~/.agents/skills`）；一个都没有时报中文错误。
+- `--agent <名>`：`opencode`、`claude`、`codex`、`agents`、`all`、`auto`，可重复；显式指定的 agent 目录不存在会自动创建。
+- `--dir <目录>`：自定义技能根目录（安装到 `<目录>/mbvec/SKILL.md`）；只给 `--dir` 时不会安装到 agent 目录。
+- `--json`：输出 JSON 数组，每项含 `agent`、`skillsRoot`、`skillFile`、`action`（`installed` / `updated` / `unchanged`）。
+- 不访问网络，重复执行幂等；技能更新后重新执行会覆盖旧版。
 
 ### `mbvec --help` / `mbvec --version`
 
@@ -320,7 +354,13 @@ mbvec/
 │   ├── db.ts           # node:sqlite + sqlite-vec、schema、meta、向量复用查询
 │   ├── indexer.ts      # 增量索引与按文件事务
 │   ├── search.ts       # 查询嵌入、余弦 KNN、片段生成
-│   └── status.ts       # 状态汇总
+│   ├── status.ts       # 状态汇总
+│   └── skill.ts        # 内置 agent 技能安装（opencode/claude/codex/agents）
+├── skills/
+│   └── mbvec/
+│       └── SKILL.md    # 随包分发的 agent 技能说明
+├── scripts/
+│   └── setup.ts        # 一键安装：npm link + install-skill
 ├── test/               # node:test 单元/集成测试（假 embedder / 假 fetch）
 ├── package.json
 ├── tsconfig.json

@@ -10,6 +10,7 @@ import { OllamaEmbedder } from './embedder.ts';
 import { indexProject } from './indexer.ts';
 import { searchProject } from './search.ts';
 import { getStatus, type StatusInfo } from './status.ts';
+import { AGENT_SKILL_DIRS, formatInstallResults, installSkill } from './skill.ts';
 import { initWorkspace, requireWorkspace } from './workspace.ts';
 import type { IndexSummary, SearchResult } from './types.ts';
 
@@ -27,11 +28,18 @@ const HELP_TEXT = `mbvec — 项目内本地语义检索 CLI
   mbvec index [路径...]              增量建立索引；默认整个项目，也可指定子目录或文件
   mbvec search <查询内容> [选项]     自然语言语义检索
   mbvec status [--json]              查看项目根、索引大小与配置
+  mbvec install-skill [选项]         把内置 agent 技能安装到本机全局技能目录
   mbvec --help | --version
 
 检索选项：
   --top N      返回前 N 条结果（默认 8）
   --json       输出 JSON 数组，字段：path, startLine, endLine, sectionStart, sectionEnd, heading, score, snippet
+
+技能安装选项（install-skill）：
+  --agent <名>   目标 agent：opencode、claude、codex、agents，或 all / auto（可重复）
+                 默认 auto：安装到本机已存在的 agent 技能目录
+  --dir <目录>   额外的自定义技能根目录（技能会放到 <目录>/mbvec/）
+  --json         输出 JSON 结果
 
 示例：
   mbvec init
@@ -39,6 +47,11 @@ const HELP_TEXT = `mbvec — 项目内本地语义检索 CLI
   mbvec search "如何配置 Ollama 地址" --top 5
   mbvec search "部署流程" --json
   mbvec status
+  mbvec install-skill --agent opencode
+
+安装与接入 agent：
+  在 mbvec 仓库目录执行 npm run setup：自动 npm link 并安装技能；也可分步执行
+  npm link 与 mbvec install-skill。
 
 说明：
   - 依赖本机 Ollama 与嵌入模型（默认 qwen3-embedding:0.6b，1024 维）
@@ -285,6 +298,60 @@ async function runStatus(args: string[]): Promise<number> {
   return 0;
 }
 
+interface InstallSkillArgs {
+  agents: string[];
+  dirs: string[];
+  json: boolean;
+}
+
+function parseInstallSkillArgs(args: string[]): InstallSkillArgs {
+  const parsed: InstallSkillArgs = { agents: [], dirs: [], json: false };
+  let index = 0;
+  while (index < args.length) {
+    const arg = args[index]!;
+    if (arg === '--json') {
+      parsed.json = true;
+      index++;
+    } else if (arg === '--agent' || arg === '--dir') {
+      const value = args[index + 1];
+      if (value === undefined || value.startsWith('-')) {
+        throw new UsageError(`${arg} 后面需要一个值`);
+      }
+      if (arg === '--agent') parsed.agents.push(value);
+      else parsed.dirs.push(value);
+      index += 2;
+    } else if (arg.startsWith('--agent=') || arg.startsWith('--dir=')) {
+      const value = arg.slice(arg.indexOf('=') + 1);
+      if (!value) throw new UsageError(`${arg.slice(0, arg.indexOf('='))} 后面需要一个值`);
+      if (arg.startsWith('--agent=')) parsed.agents.push(value);
+      else parsed.dirs.push(value);
+      index++;
+    } else {
+      throw new UsageError(`install-skill 不支持的参数：${arg}`);
+    }
+  }
+  if (parsed.agents.some((name) => name !== 'all' && name !== 'auto' && !Object.hasOwn(AGENT_SKILL_DIRS, name))) {
+    const supported = [...Object.keys(AGENT_SKILL_DIRS), 'all', 'auto'].join('、');
+    throw new UsageError(`不支持的 --agent 取值，可选：${supported}`);
+  }
+  if (parsed.dirs.some((dir) => !dir.trim())) {
+    throw new UsageError('--dir 不能为空');
+  }
+  return parsed;
+}
+
+async function runInstallSkill(args: string[]): Promise<number> {
+  const parsed = parseInstallSkillArgs(args);
+  // agents 与 dirs 都为空时由 skill.ts 按 auto 检测已存在的技能目录
+  const results = installSkill({ agents: parsed.agents, dirs: parsed.dirs });
+  if (parsed.json) {
+    console.log(JSON.stringify(results, null, 2));
+  } else {
+    console.log(formatInstallResults(results));
+  }
+  return 0;
+}
+
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
   if (!command || command === '--help' || command === '-h' || command === 'help') {
@@ -310,6 +377,8 @@ async function main(argv: string[]): Promise<number> {
       return runSearch(rest);
     case 'status':
       return runStatus(rest);
+    case 'install-skill':
+      return runInstallSkill(rest);
     default:
       throw new UsageError(`未知命令：${command}`);
   }
